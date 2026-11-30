@@ -255,9 +255,9 @@ textarea{width:100%;min-height:70px;resize:vertical}
 .grow.phase .bar.st-done{background:var(--good)}
 .bl{position:absolute;top:27px;height:4px;border-radius:2px;background:var(--base)}
 .grow.phase .bl{top:27px}
-.ms{position:absolute;top:10px;width:15px;height:15px;transform:rotate(45deg);background:var(--steel);border-radius:2px}
-.ms.st-done{background:var(--good)} .ms.late{box-shadow:0 0 0 2px var(--bad)}
-.ms.bl-ms{background:transparent;border:2px solid var(--base);top:12px;width:11px;height:11px}
+div.ms{position:absolute;top:10px;width:15px;height:15px;transform:rotate(45deg);background:var(--steel);border-radius:2px}
+div.ms.st-done{background:var(--good)} div.ms.late{box-shadow:0 0 0 2px var(--bad)}
+div.ms.bl-ms{background:transparent;border:2px solid var(--base);top:12px;width:11px;height:11px}
 .os{position:absolute;bottom:3px;height:5px;background:var(--accent);border-radius:1px}
 .slipt{position:absolute;top:8px;font-family:var(--f-mono);font-size:11px;color:var(--bad);font-weight:500;white-space:nowrap}
 .glinks{position:absolute;top:0;pointer-events:none;z-index:1;overflow:visible}
@@ -349,7 +349,7 @@ td.num,th.num{text-align:right}
 /* scheduling extras */
 .bar.crit{background:var(--bad)}
 .grow.phase .bar.crit{background:var(--bad)}
-.ms.crit{background:var(--bad)}
+div.ms.crit{background:var(--bad)}
 .hol{position:absolute;top:0;bottom:0;pointer-events:none;z-index:1;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 22%,transparent) 0 3px,transparent 3px 7px)}
 .sw.hatch{background:repeating-linear-gradient(135deg,var(--muted) 0 2px,transparent 2px 5px)}
 .dchip.lk{flex-wrap:wrap;gap:6px;padding:4px 4px 4px 8px;font-family:var(--f-body)}
