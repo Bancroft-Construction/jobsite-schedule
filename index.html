@@ -317,8 +317,8 @@ td.num,th.num{text-align:right}
 @media (max-width:760px){.days{grid-template-columns:minmax(0,1fr)}.day{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center}.day .dn{width:80px}.day.emptyday{display:none}}
 
 /* drawer */
-#drawerBack{position:fixed;inset:0;background:rgba(37,41,40,.4);z-index:20}
-#drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--panel);z-index:21;box-shadow:var(--shadow);display:flex;flex-direction:column;border-left:1px solid var(--line)}
+#drawerBack{position:fixed;inset:0;background:rgba(37,41,40,.4);z-index:70}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100vw);background:var(--panel);z-index:71;box-shadow:var(--shadow);display:flex;flex-direction:column;border-left:1px solid var(--line)}
 .dh{padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .dh h2{font-family:var(--f-display);font-size:24px;margin:0;line-height:1.1}
 .db{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:14px}
@@ -343,7 +343,7 @@ td.num,th.num{text-align:right}
 .dlog .e{border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px}
 .dlog .e .t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .base-box{background:var(--panel-2);border-radius:6px;padding:8px 10px;font-size:14px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 16px;border-radius:6px;font-weight:600;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 16px;border-radius:6px;font-weight:600;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
 #toast.show{opacity:1}
 .banner{padding:10px 14px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);font-size:14px;color:var(--muted)}
 /* scheduling extras */
