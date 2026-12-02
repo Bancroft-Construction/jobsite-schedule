@@ -2301,7 +2301,7 @@ const planMonth=i=>({a:Math.round(Date.UTC(PLAN_ANCHOR.y,PLAN_ANCHOR.m+i,1)/DAY)
 // A rough inspection is any milestone or task whose name has "rough" and "insp" in it ("Rough framing inspection", "Rough-in insp.").
 const isRoughInsp=it=>/rough/i.test(it.name||"")&&/insp/i.test(it.name||"");
 const PF_ST={ok:["On track","#1a73e8",[26,115,232]],risk:["At risk","#f29900",[242,153,0]],late:["Late","#d93025",[217,48,37]],ns:["Not started","#9aa0a6",[154,160,166]],
-  done:["Complete","#1e8e3e",[30,142,62]],nosched:["No schedule yet","",[214,217,221]],planner:["Planner only","",[214,217,221]]};
+  done:["Complete","#1e8e3e",[30,142,62]],nosched:["No schedule yet","",[214,217,221]],planner:["Pipeline","",[214,217,221]]};
 const MSH=m=>new Date(Date.UTC(2000,m,1)).toLocaleDateString(undefined,{month:"short",timeZone:"UTC"});
 function monthRuns(ms){const out=[];[...ms].sort((a,b)=>a-b).forEach(m=>{const l=out[out.length-1];if(l&&l[1]===m-1)l[1]=m;else out.push([m,m])});return out}
 const runsTxt=ms=>monthRuns(ms).map(([a,b])=>a===b?MSH(a):MSH(a)+"–"+MSH(b)).join(", ");
@@ -2481,7 +2481,7 @@ function portfolioHTML(){
   }
   const sw=(c,t,cls)=>'<span><i class="sw'+(cls?" "+cls:"")+'"'+(c?' style="background:'+c+'"':"")+"></i>"+t+"</span>";
   const legend=person?sw("#1a73e8","Hours on an on-track job")+sw("","Job not on the board","hatch")+'<span><i class="pf-cell n2 lg">2</i>Two jobs that month</span><span><i class="pf-cell n3 lg">3+</i>Three or more</span><span><i class="pf-cell gap lg"></i>No PM or SS assigned</span>'
-    :["ok","risk","late","ns","done"].map(k=>sw(PF_ST[k][1],PF_ST[k][0])).join("")+sw("","No schedule yet / planner only","hatch")+'<span><i class="pf-dia lg"></i>Rough inspection</span><span><i class="pf-dia lg done"></i>Passed</span><span><i class="pf-dia lg bad"></i>Slipped or past due</span><span><i class="pf-over lg"></i>Runs past end date</span><span><i class="pf-fin lg"></i>Contract finish</span><span><i class="pf-gap lg"></i>No PM or SS assigned</span>';
+    :["ok","risk","late","ns","done"].map(k=>sw(PF_ST[k][1],PF_ST[k][0])).join("")+sw("","No schedule yet / pipeline","hatch")+'<span><i class="pf-dia lg"></i>Rough inspection</span><span><i class="pf-dia lg done"></i>Passed</span><span><i class="pf-dia lg bad"></i>Slipped or past due</span><span><i class="pf-over lg"></i>Runs past end date</span><span><i class="pf-fin lg"></i>Contract finish</span><span><i class="pf-gap lg"></i>No PM or SS assigned</span>';
   return '<div class="panel chart-std pf">'+(note?'<div class="pf-note">'+esc(note)+"</div>":"")+'<div class="pf-scroll"><div class="pf-grid">'+pfTimelineHead(M,person?"Person · job":"Project · PM · Site Super")+'<div class="pf-body">'+pfOverlay(M)+body+'</div></div></div><div class="legend">'+legend+"</div></div>";
 }
 function pfSummary(){
@@ -2534,7 +2534,7 @@ function drawPortfolioPDF(doc,y0){
   });
   today();
   y+=12;doc.setFontSize(7);doc.setTextColor(91,102,112);let lx=L;
-  ["ok","risk","late","ns","done","nosched"].forEach(kk=>{const c=PF_ST[kk][2],t=kk==="nosched"?"No schedule / planner only":PF_ST[kk][0];doc.setFillColor(c[0],c[1],c[2]);doc.rect(lx,y-5,10,5,"F");doc.text(t,lx+13,y);lx+=doc.getTextWidth(t)+26});
+  ["ok","risk","late","ns","done","nosched"].forEach(kk=>{const c=PF_ST[kk][2],t=kk==="nosched"?"No schedule / pipeline":PF_ST[kk][0];doc.setFillColor(c[0],c[1],c[2]);doc.rect(lx,y-5,10,5,"F");doc.text(t,lx+13,y);lx+=doc.getTextWidth(t)+26});
   doc.setFillColor(255,255,255);doc.setDrawColor(27,33,38);doc.lines([[3,-3],[3,3],[-3,3],[-3,-3]],lx,y-2.5,[1,1],"FD",true);doc.text("Rough inspection (green passed, red slipped)",lx+9,y);lx+=doc.getTextWidth("Rough inspection (green passed, red slipped)")+24;
   doc.setFillColor(217,48,37);doc.rect(lx,y-2,10,1.6,"F");doc.text("No PM / SS assigned",lx+13,y);
   return y;
