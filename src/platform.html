@@ -98,7 +98,19 @@ const downloads={save:async({filename,data})=>{
   const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),4000);return {status:"saved"}}};
 
-window.claude={use:name=>ready.then(()=>({db,user,downloads}[name]||null))};
+/* ---- Staffing Planner (read only): its whole plan is one JSON document, table plan, row id 1, in this same Supabase project.
+   The signed-in login is tried first; if this project hasn't granted it that table, the planner's own access (the public
+   key, exactly what the planner page itself uses) is used instead. Nothing here ever writes to the planner. ---- */
+let planAnon=null;
+const plan={get:async()=>{
+  let r=await sb.from("plan").select("data").eq("id",1).maybeSingle();
+  if(r.error||!r.data){
+    planAnon=planAnon||window.supabase.createClient(CFG.url,CFG.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"jsb-plan-anon"}});
+    r=await planAnon.from("plan").select("data").eq("id",1).maybeSingle();
+  }
+  if(r.error)throw fail(r.error);return r.data?r.data.data:null}};
+
+window.claude={use:name=>ready.then(()=>({db,user,downloads,plan}[name]||null))};
 
 /* ---- sign-in ---- */
 function signedIn(){

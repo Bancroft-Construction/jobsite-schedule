@@ -44,6 +44,21 @@ dropdown in its drawer (10 colors, list `HL` in `src/app.html`, stored as field 
 name, like a highlighter pen, in the Gantt, task list, calendar, look-ahead and day view. It never
 changes dates, status colors or the crew colors above. It's for the project manager's own color-coding.
 
+## Portfolio tab
+
+The **Portfolio** tab shows every project across one calendar year. Each project has a status-colored
+bar (on track, at risk, late, not started, complete) and diamonds for its rough inspections. Any
+milestone or task with both "rough" and "insp" in its name counts (`isRoughInsp`). **By person**
+shows each PM's and Site Super's monthly hours per job, and highlights coverage gaps.
+- PM and Site Super are read live and read-only from the Staffing Planner: table `public.plan`, row
+  `id = 1`, in this same Supabase project. The reader is `plan` in `src/platform.html`. It uses the
+  signed-in login first. If that login has no access to the table, it falls back to the public anon
+  key, which is the same access the planner page itself uses. Nothing ever writes to the planner.
+- Board projects are matched to planner projects by `plannerName`, then by name. The planner's month
+  index 0 is Jul 2026 (`PLAN_ANCHOR` in `src/app.html`, `ANCHOR_Y`/`ANCHOR_M` in the planner).
+  Change both together.
+- All projects' items load only while the tab is open (`portSync`).
+
 ## Related site
 
 The Staffing Planner (https://bancroft-construction.github.io/staffing-planner/) exports

@@ -2,7 +2,8 @@
 
 Bancroft Construction's shared job schedule: linked tasks with critical path, work calendar,
 deadlines and notes, delay log, AIA-based billing forecast with earned value, version history,
-and PDF/Excel export. One page (`index.html`), hosted on GitHub Pages, data in Supabase.
+a yearly Portfolio of every project (with PM and Site Super from the Staffing Planner), and
+PDF/Excel export. One page (`index.html`), hosted on GitHub Pages, data in Supabase.
 
 Everyone signs in with one shared password, then types their name so the change history shows who
 did what. The password is checked by Supabase on the server; the database answers only signed-in
