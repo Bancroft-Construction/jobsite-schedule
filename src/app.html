@@ -144,7 +144,7 @@ div.ms.bl-ms{background:transparent;border:2px solid var(--base);top:12px;width:
 .pf-lab{position:sticky;left:0;z-index:4;width:var(--plw);flex:none;background:var(--panel);border-right:1px solid var(--line);padding:6px 12px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
 .pf-head .pf-lab{z-index:7;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
 .pf-tr{position:relative;flex:1 1 auto;min-width:0}
-.pf-head .pf-tr{height:36px}
+.pf-head .pf-tr{height:44px}
 .pf-mon{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);font-family:var(--f-display);font-weight:600;font-size:16px;padding:6px 0 0 6px;white-space:nowrap;overflow:hidden}
 .pf-mon.q{border-left-color:var(--muted)}
 .pf-mon .mono{font-size:11px;color:var(--muted);font-weight:500}
@@ -504,7 +504,7 @@ function renderHeader(){
   const p=port?null:project();
   $("projTitle").textContent=port?"Portfolio":p?p.name:"Jobsite Schedule Board";
   const m=[];
-  if(port){m.push("Every project, "+S.pf.year);m.push(S.planState==="ok"?"PM and Site Super from the Staffing Planner":S.planState==="loading"?"Loading the Staffing Planner…":"Staffing Planner unavailable")}
+  if(port){m.push("Every project, "+pfSpanTxt(S.pf.start));m.push(S.planState==="ok"?"PM and Site Super from the Staffing Planner":S.planState==="loading"?"Loading the Staffing Planner…":"Staffing Planner unavailable")}
   else if(p){if(p.number)m.push("Job #"+esc(p.number));if(Number(p.contractValue)>0)m.push("Contract "+money(Number(p.contractValue)));
     if(p.startDate||p.endDate)m.push(fmtY(dn(p.startDate))+" – "+fmtY(dn(p.endDate)));if(p.address)m.push(esc(p.address));if(p.client)m.push("Client: "+esc(p.client));if(p.super)m.push("Super: "+esc(p.super));
     if(p.targetFinish)m.push("Contract finish "+fmtY(dn(p.targetFinish)))}
@@ -551,9 +551,9 @@ function renderToolbar(){
   if(!project()){t.innerHTML="";return}
   let h="";
   if(S.view==="portfolio"){
-    const f=S.pf,cy=new Date().getFullYear(),M=S.allReady?pfModel():{pmNames:[],ssNames:[]};
+    const f=S.pf,M=S.allReady?pfModel():{pmNames:[],ssNames:[]};
     const sel=(id,label,all,opts,v)=>'<label class="sr" for="'+id+'">'+label+'</label><select id="'+id+'"><option value="">'+all+"</option>"+opts.map(([k,l])=>'<option value="'+esc(k)+'"'+(k===v?" selected":"")+">"+esc(l)+"</option>").join("")+"</select>";
-    h+='<div class="seg" role="group" aria-label="Year"><button type="button" data-pfyear="-1" aria-label="Previous year">‹</button><button type="button" data-pfyear="0" aria-pressed="'+(f.year===cy)+'" title="Back to this year">'+f.year+'</button><button type="button" data-pfyear="1" aria-label="Next year">›</button></div>';
+    h+='<div class="seg" role="group" aria-label="Months shown"><button type="button" data-pfmon="-1" aria-label="One month earlier">‹</button><button type="button" data-pfmon="0" aria-pressed="'+(f.start===nowMon())+'" title="Start at this month">'+pfSpanTxt(f.start)+'</button><button type="button" data-pfmon="1" aria-label="One month later">›</button></div>';
     h+='<div class="seg" role="group" aria-label="Show">'+[["project","By project"],["person","By person"]].map(([k,l])=>'<button type="button" data-pfmode="'+k+'" aria-pressed="'+(f.mode===k)+'">'+l+"</button>").join("")+"</div>";
     h+='<span class="spacer"></span>';
     h+=sel("pf_pm","Project manager","All PMs",M.pmNames.map(n=>[n,n]),f.pm);
@@ -602,10 +602,10 @@ function renderMain(){
     return;
   }
   if(S.view==="portfolio"){ // keep the scroll position across live refreshes; the first time, bring today into view
-    const old=m.querySelector(".pf-scroll"),key=S.pf.year+S.pf.mode,pos=old&&m.dataset.pfkey===key?[old.scrollLeft,old.scrollTop]:null;
+    const old=m.querySelector(".pf-scroll"),key=S.pf.start+S.pf.mode,pos=old&&m.dataset.pfkey===key?[old.scrollLeft,old.scrollTop]:null;
     m.innerHTML=portfolioHTML();m.dataset.pfkey=key;const sc=m.querySelector(".pf-scroll");
     if(sc&&pos){sc.scrollLeft=pos[0];sc.scrollTop=pos[1]}
-    else if(sc&&sc.scrollWidth>sc.clientWidth){const y=S.pf.year,a=Date.UTC(y,0,1)/DAY,b=Date.UTC(y+1,0,1)/DAY;if(TODAY>=a&&TODAY<b){const lab=m.querySelector(".pf-lab").offsetWidth,tw=sc.scrollWidth-lab;sc.scrollLeft=Math.max(0,(TODAY-a)/(b-a)*tw-(sc.clientWidth-lab)/2)}}
+    else if(sc&&sc.scrollWidth>sc.clientWidth){const a=mA(S.pf.start),b=mB(S.pf.start+11)+1;if(TODAY>=a&&TODAY<b){const lab=m.querySelector(".pf-lab").offsetWidth,tw=sc.scrollWidth-lab;sc.scrollLeft=Math.max(0,(TODAY-a)/(b-a)*tw-(sc.clientWidth-lab)/2)}}
     return}
   delete m.dataset.pfkey;
   if(!S.itemsReady){m.innerHTML='<div class="panel empty"><p>Loading schedule…</p></div>';return}
@@ -1769,14 +1769,14 @@ function exportData(view){
     if(lines.length)sheets.push({name:"Budget lines",money:[2,3,4],head:["Code","Description","Scheduled value","Billed to date","Left to bill","Bills with","Match"],rows:lines.map(l=>{const it=l.itemId&&byId.get(l.itemId);return [l.code||"",l.desc,Number(l.amount)||0,Number(l.billed)||0,Math.max(0,(Number(l.amount)||0)-(hasBilled()?Number(l.billed)||0:0)),l.method==="item"?(it?it.name:"(deleted)"):({project:"Spread over whole project",start:"First month",end:"Final month",exclude:"Excluded",markup:"Profit / overhead with monthly costs"}[l.method]||l.method),({auto:"Auto",manual:"Set by hand",none:"Needs review"}[l.match]||"")]})});
     if(bc.ev)sheets.push({name:"Earned value",head:["Measure","Value"],rows:bc.ev});
     return {title:"Billing forecast",sheets}}
-  if(view==="portfolio"){const M=pfModel(),rows=pfRows(M);const MN=[...Array(12)].map((_,m)=>MSH(m));
-    const staff=[];M.people.forEach(P=>P.jobs.forEach(J=>staff.push([P.emp,P.role==="pm"?"Project Manager":"Site Super",J.name].concat(MN.map((_,m)=>J.months.get(m)||"")))));
+  if(view==="portfolio"){const M=pfModel(),rows=pfRows(M);const MN=[...Array(12)].map((_,i)=>MSH(M.m0+i)+" "+monY(M.m0+i));
+    const staff=[];M.people.forEach(P=>P.jobs.forEach(J=>staff.push([P.emp,P.role==="pm"?"Project Manager":"Site Super",J.name].concat(MN.map((_,i)=>J.months.get(M.m0+i)||"")))));
     const gaps=[];M.rows.forEach(r=>{if(r.gaps.ss.length)gaps.push([r.name,"Site Super",runsTxt(r.gaps.ss)]);if(r.gaps.pm.length)gaps.push([r.name,"Project Manager",runsTxt(r.gaps.pm)])});
     const sheets=[{name:"Projects",head:["Project","Job #","Status","Project manager","Site super","Start","End","Projected finish","Contract finish","% complete","Rough inspections","Next rough inspection"],
       rows:rows.map(r=>{const nx=r.insp.find(i=>!i.done);return [r.name,r.number,PF_ST[r.status][0],pfTeamTxt(r,"pm"),pfTeamTxt(r,"ss")||(r.pk?"":r.sup),xDate(r.start),xDate(r.end),xDate(r.fin),xDate(r.contract),r.nWork?r.pct:"",r.insp.length,nx?nx.name+", "+fmtY(nx.d):""]})},
       {name:"Rough inspections",head:["Project","Inspection","Date","Baseline","Slip (days)","Status"],rows:rows.flatMap(r=>r.insp.map(i=>[r.name,i.name,xDate(i.d),xDate(i.base),i.slip||0,i.done?"Done":i.d<TODAY?"Past due":i.slip>0?"Slipped":"Upcoming"]))}];
-    if(M.plan){sheets.push({name:"Staffing hours "+M.y,head:["Person","Role","Project"].concat(MN),rows:staff});sheets.push({name:"Coverage gaps "+M.y,head:["Project","Missing","Months"],rows:gaps})}
-    return {title:"Portfolio "+M.y,portfolio:true,sheets}}
+    if(M.plan){sheets.push({name:"Staffing hours",head:["Person","Role","Project"].concat(MN),rows:staff});sheets.push({name:"Coverage gaps",head:["Project","Missing","Months"],rows:gaps})}
+    return {title:"Portfolio "+M.label,portfolio:true,sheets}}
   if(view==="history")return {title:"Version history",sheets:[{name:"History",head:["When","Who","Action","Summary","Changes"],rows:S.history.slice().sort((a,b)=>b.at-a.at).map(e=>[new Date(e.at).toLocaleString(),nameOf(e.by),e.action||"",e.summary||"",(e.changes||[]).flatMap(changeLines).slice(0,40).join("\n")])}]};
   return {title:"Export",sheets:[]};
 }
@@ -2305,7 +2305,12 @@ const PF_ST={ok:["On track","#1a73e8",[26,115,232]],risk:["At risk","#f29900",[2
 const MSH=m=>new Date(Date.UTC(2000,m,1)).toLocaleDateString(undefined,{month:"short",timeZone:"UTC"});
 function monthRuns(ms){const out=[];[...ms].sort((a,b)=>a-b).forEach(m=>{const l=out[out.length-1];if(l&&l[1]===m-1)l[1]=m;else out.push([m,m])});return out}
 const runsTxt=ms=>monthRuns(ms).map(([a,b])=>a===b?MSH(a):MSH(a)+"–"+MSH(b)).join(", ");
-{const pf=LS.get("pf",{});S.pf={year:new Date().getFullYear(),mode:pf.mode==="person"?"person":"project",pm:"",ss:"",st:"",hideDone:!!pf.hideDone}}
+// Months are counted as year*12 + month (0 = Jan), so a 12-month window can cross a year end.
+const nowMon=()=>{const d=new Date(TODAY*DAY);return d.getUTCFullYear()*12+d.getUTCMonth()};
+const monY=k=>Math.floor(k/12);
+const mA=k=>Math.round(Date.UTC(monY(k),k%12,1)/DAY),mB=k=>Math.round(Date.UTC(monY(k),k%12+1,0)/DAY);
+const pfSpanTxt=k=>MSH(k)+" "+monY(k)+" – "+MSH(k+11)+" "+monY(k+11);
+{const pf=LS.get("pf",{});S.pf={start:nowMon(),mode:pf.mode==="person"?"person":"project",pm:"",ss:"",st:"",hideDone:!!pf.hideDone}}
 S.allItems=[];S.allReady=false;S.plan=null;S.planState="idle"; // planState: idle | loading | ok | none | error
 let unAll=null;
 function portSync(){ // every project's items load only while the Portfolio is open
@@ -2333,10 +2338,10 @@ function pfStatus(r){
   return "ok";
 }
 function pfModel(){
-  const y=S.pf.year,a=Math.round(Date.UTC(y,0,1)/DAY),b=Math.round(Date.UTC(y,11,31)/DAY);
+  const m0=S.pf.start,a=mA(m0),b=mB(m0+11);
   const key=s=>String(s==null?"":s).trim().toLowerCase();
   const plan=S.planState==="ok"?S.plan:null;
-  const pIdx=m=>(y-PLAN_ANCHOR.y)*12+m-PLAN_ANCHOR.m;
+  const pIdx=m=>m-(PLAN_ANCHOR.y*12+PLAN_ANCHOR.m);
   const pProjects=plan?plan.projects.filter(p=>p&&p.name&&p.category!=="overhead"):[];
   const pBy=new Map(pProjects.map(p=>[key(p.name),p]));
   const asg=plan?plan.assignments.filter(x=>x&&x.emp&&(x.role==="Project Manager"||x.role==="Site Supervision")&&pBy.has(key(x.project))):[];
@@ -2345,11 +2350,11 @@ function pfModel(){
   function teamOf(pk){const t={pm:new Map(),ss:new Map(),pmAll:new Set(),ssAll:new Set()};
     asg.forEach(x=>{if(key(x.project)!==pk)return;const r=roleOf(x);
       if((x.hours||[]).some(h=>Number(h)>0))t[r+"All"].add(x.emp);
-      for(let m=0;m<12;m++){const h=hrs(x,m);if(h>0){if(!t[r].has(x.emp))t[r].set(x.emp,new Map());const mm=t[r].get(x.emp);mm.set(m,(mm.get(m)||0)+h)}}});
+      for(let m=m0;m<m0+12;m++){const h=hrs(x,m);if(h>0){if(!t[r].has(x.emp))t[r].set(x.emp,new Map());const mm=t[r].get(x.emp);mm.set(m,(mm.get(m)||0)+h)}}});
     return t}
   function plannerSpan(pp){let f=-1,l=-1;(pp.active||[]).forEach((v,i)=>{if(v){if(f<0)f=i;l=i}});const ei=typeof pp.end==="number"?pp.end:l;return {s:f<0?null:planMonth(f).a,e:ei<0?null:planMonth(ei).b}}
   function gapsOf(pp,t){const g={ss:[],pm:[]};if(!pp)return g;
-    for(let m=0;m<12;m++){const i=pIdx(m);if(i<0||!(pp.active||[])[i])continue;
+    for(let m=m0;m<m0+12;m++){const i=pIdx(m);if(i<0||!(pp.active||[])[i])continue;
       if(pp.needsSS&&!(pp.ssOff||[])[i]&&![...t.ss.values()].some(mm=>mm.get(m)>0))g.ss.push(m);
       if(pp.needsPM&&!(pp.pmOff||[])[i]&&![...t.pm.values()].some(mm=>mm.get(m)>0))g.pm.push(m)}
     return g}
@@ -2377,11 +2382,11 @@ function pfModel(){
   const shown=rows.filter(inYear).sort((x,z)=>x.start-z.start||String(x.name).localeCompare(z.name));
   const rowByPk=new Map(shown.filter(r=>r.pk).map(r=>[r.pk,r]));
   const people=new Map();
-  asg.forEach(x=>{const r=roleOf(x),k=x.emp+"|"+r,pk=key(x.project);for(let m=0;m<12;m++){const h=hrs(x,m);if(h<=0)continue;
+  asg.forEach(x=>{const r=roleOf(x),k=x.emp+"|"+r,pk=key(x.project);for(let m=m0;m<m0+12;m++){const h=hrs(x,m);if(h<=0)continue;
     if(!people.has(k))people.set(k,{emp:x.emp,role:r,jobs:new Map()});const P=people.get(k);
     if(!P.jobs.has(pk))P.jobs.set(pk,{pk,name:pBy.get(pk).name,months:new Map()});const J=P.jobs.get(pk);J.months.set(m,(J.months.get(m)||0)+h)}});
   const names=r=>[...new Set(asg.filter(x=>roleOf(x)===r).map(x=>x.emp))].sort();
-  return {y,a,b,rows:shown,undated,rowByPk,people:[...people.values()].sort((p,q)=>p.emp.localeCompare(q.emp)),pmNames:names("pm"),ssNames:names("ss"),plan};
+  return {m0,label:pfSpanTxt(m0),a,b,rows:shown,undated,rowByPk,people:[...people.values()].sort((p,q)=>p.emp.localeCompare(q.emp)),pmNames:names("pm"),ssNames:names("ss"),plan};
 }
 function pfRows(M){const f=S.pf;const has=(r,role,n)=>r.team&&(r.team[role].has(n)||r.team[role+"All"].has(n));
   return M.rows.filter(r=>!(f.hideDone&&r.status==="done")&&!(f.st&&r.status!==f.st)&&!(f.pm&&!has(r,"pm",f.pm))&&!(f.ss&&!has(r,"ss",f.ss)))}
@@ -2391,19 +2396,19 @@ function pfTeam(r,role){ // [{emp, months}] — people with hours this year, els
   return [...t[role+"All"]].map(emp=>({emp,months:null}));
 }
 const pfTeamTxt=(r,role,html)=>{const l=pfTeam(r,role);return l.map(p=>(html?esc(p.emp):p.emp)+(l.length>1&&p.months?(html?' <span class="mono">(':" (")+runsTxt(p.months)+(html?")</span>":")"):"")).join(", ")};
-function pfMonthOverload(P){const per=[];for(let m=0;m<12;m++){let n=0,h=0;P.jobs.forEach(J=>{const v=J.months.get(m)||0;if(v>0){n++;h+=v}});per.push({n,h})}return per}
+function pfMonthOverload(M,P){const per=[];for(let m=M.m0;m<M.m0+12;m++){let n=0,h=0;P.jobs.forEach(J=>{const v=J.months.get(m)||0;if(v>0){n++;h+=v}});per.push({m,n,h})}return per}
 function pfX(M,n){return ((Math.min(Math.max(n,M.a),M.b+1)-M.a)/(M.b-M.a+1)*100).toFixed(3)+"%"}
 function pfW(M,s,e){const l=Math.max(s,M.a),r=Math.min(e,M.b)+1;return ((r-l)/(M.b-M.a+1)*100).toFixed(3)+"%"}
 function pfTimelineHead(M,label){
   let h='<div class="pf-head"><div class="pf-lab">'+label+'</div><div class="pf-tr">';
-  for(let m=0;m<12;m++){const a=Math.round(Date.UTC(M.y,m,1)/DAY),b=Math.round(Date.UTC(M.y,m+1,0)/DAY);h+='<div class="pf-mon'+(m%3===0?" q":"")+'" style="left:'+pfX(M,a)+";width:"+pfW(M,a,b)+'">'+MSH(m)+(m===0?' <span class="mono">'+M.y+"</span>":"")+"</div>"}
-  if(TODAY>=M.a&&TODAY<=M.b)h+='<div class="today-lab" style="left:'+pfX(M,TODAY)+';top:auto;bottom:2px">Today</div>';
+  for(let m=M.m0;m<M.m0+12;m++){const a=mA(m),b=mB(m);h+='<div class="pf-mon'+(m%3===0?" q":"")+'" style="left:'+pfX(M,a)+";width:"+pfW(M,a,b)+'">'+MSH(m)+(m===M.m0||m%12===0?' <span class="mono">'+monY(m)+"</span>":"")+"</div>"}
+  if(TODAY>=M.a&&TODAY<=M.b){const fr=(TODAY-M.a)/(M.b-M.a+1);h+='<div class="today-lab" style="left:'+pfX(M,TODAY)+';top:auto;bottom:2px'+(fr<.04?";transform:none":fr>.96?";transform:translateX(-100%)":"")+'">Today</div>'}
   return h+"</div></div>";
 }
 function pfOverlay(M){
   let h='<div class="pf-ov" aria-hidden="true">';let n=M.a;while(dow(n)!==1)n++;
   for(;n<=M.b;n+=7)h+='<i style="left:'+pfX(M,n)+'"></i>';
-  for(let m=0;m<12;m++)h+='<i class="m'+(m%3===0?" q":"")+'" style="left:'+pfX(M,Math.round(Date.UTC(M.y,m,1)/DAY))+'"></i>';
+  for(let m=M.m0;m<M.m0+12;m++)h+='<i class="m'+(m%3===0?" q":"")+'" style="left:'+pfX(M,mA(m))+'"></i>';
   h+="</div>";
   if(TODAY>=M.a&&TODAY<=M.b)h+='<div class="today pf-today" style="left:calc(var(--plw) + (100% - var(--plw)) * '+((TODAY-M.a+.5)/(M.b-M.a+1)).toFixed(5)+')"></div>';
   return h;
@@ -2422,7 +2427,7 @@ function pfProjectRow(M,r){
   r.insp.forEach(i=>{if(i.d<M.a||i.d>M.b)return;
     h+='<div class="pf-dia'+(i.done?" done":i.bad?" bad":"")+'" style="left:calc('+pfX(M,i.d)+" + "+(50/(M.b-M.a+1)).toFixed(4)+'%)" title="'+esc(i.name+" · "+fmtY(i.d)+(i.done?" · done":i.d<TODAY?" · past due":"")+(i.slip?" · "+(i.slip>0?"+":"")+i.slip+"d from baseline "+fmt(i.base):""))+'"></div>'});
   const gm={};r.gaps.ss.forEach(m=>(gm[m]=gm[m]||[]).push("Site Super"));r.gaps.pm.forEach(m=>(gm[m]=gm[m]||[]).push("PM"));
-  monthRuns(Object.keys(gm).map(Number)).forEach(([x,z])=>{const a=Math.round(Date.UTC(M.y,x,1)/DAY),b=Math.round(Date.UTC(M.y,z+1,0)/DAY);
+  monthRuns(Object.keys(gm).map(Number)).forEach(([x,z])=>{const a=mA(x),b=mB(z);
     const what=[...new Set([].concat(...Array.from({length:z-x+1},(_,k)=>gm[x+k])))].join(" or ");
     h+='<div class="pf-gap" style="left:'+pfX(M,a)+";width:"+pfW(M,a,b)+'" title="'+esc("No "+what+" assigned in the Staffing Planner: "+runsTxt(Array.from({length:z-x+1},(_,k)=>x+k)))+'"></div>'});
   return h+"</div></div>";
@@ -2436,14 +2441,14 @@ function pfPersonRows(M){
     const ps=M.people.filter(P=>P.role===role&&(!f[role]||P.emp===f[role]));if(!ps.length)return;
     h+='<div class="pf-row sec"><div class="pf-lab">'+title+'</div><div class="pf-tr"></div></div>';
     ps.forEach(P=>{const jobs=[...P.jobs.values()].filter(J=>keep(J.pk)).sort((x,z)=>Math.min(...x.months.keys())-Math.min(...z.months.keys()));if(!jobs.length)return;
-      const per=pfMonthOverload(P),peak=Math.max(...per.map(x=>x.n));
-      h+='<div class="pf-row per"><div class="pf-lab"><div class="pf-nm">'+esc(P.emp)+'</div><div class="pf-tm">'+plural(P.jobs.size,"job")+" in "+M.y+(peak>=3?' · <b class="bad-t">up to '+peak+" at once</b>":"")+'</div></div><div class="pf-tr">';
-      per.forEach((x,m)=>{if(!x.n)return;const a=Math.round(Date.UTC(M.y,m,1)/DAY),b=Math.round(Date.UTC(M.y,m+1,0)/DAY);
-        h+='<div class="pf-cell n'+Math.min(x.n,3)+'" style="left:'+pfX(M,a)+";width:"+pfW(M,a,b)+'" title="'+esc(P.emp+", "+MSH(m)+" "+M.y+": "+plural(x.n,"job")+", "+x.h+" hours")+'">'+plural(x.n,"job")+"</div>"});
+      const per=pfMonthOverload(M,P),peak=Math.max(...per.map(x=>x.n));
+      h+='<div class="pf-row per"><div class="pf-lab"><div class="pf-nm">'+esc(P.emp)+'</div><div class="pf-tm">'+plural(P.jobs.size,"job")+(peak>=3?' · <b class="bad-t">up to '+peak+" at once</b>":"")+'</div></div><div class="pf-tr">';
+      per.forEach(({m,...x})=>{if(!x.n)return;const a=mA(m),b=mB(m);
+        h+='<div class="pf-cell n'+Math.min(x.n,3)+'" style="left:'+pfX(M,a)+";width:"+pfW(M,a,b)+'" title="'+esc(P.emp+", "+MSH(m)+" "+monY(m)+": "+plural(x.n,"job")+", "+x.h+" hours")+'">'+plural(x.n,"job")+"</div>"});
       h+="</div></div>";
       jobs.forEach(J=>{const r=M.rowByPk.get(J.pk);const st=PF_ST[r?r.status:"planner"];
         h+='<div class="pf-row sub'+(r&&r.id?" click":"")+'"'+(r&&r.id?' data-pfopen="'+esc(r.id)+'" title="Open '+esc(J.name)+'’s schedule"':"")+'><div class="pf-lab"><div class="pf-nm">'+esc(J.name)+'</div></div><div class="pf-tr">';
-        J.months.forEach((hh,m)=>{const a=Math.round(Date.UTC(M.y,m,1)/DAY),b=Math.round(Date.UTC(M.y,m+1,0)/DAY);
+        J.months.forEach((hh,m)=>{const a=mA(m),b=mB(m);
           h+='<div class="pf-bar sm'+(st[1]?"":" hatch")+(r&&r.status==="risk"?" dark":"")+'" style="left:calc('+pfX(M,a)+' + 1px);width:calc('+pfW(M,a,b)+' - 2px)'+(st[1]?";--pfc:"+st[1]:"")+'" title="'+esc(J.name+" · "+MSH(m)+": "+hh+" hours · "+st[0])+'"><span class="pf-bt">'+hh+"h</span></div>"});
         h+="</div></div>"})});
   });
@@ -2451,7 +2456,7 @@ function pfPersonRows(M){
   if(gaps.length&&!f.pm&&!f.ss){
     h+='<div class="pf-row sec"><div class="pf-lab">Coverage gaps</div><div class="pf-tr"></div></div>';
     gaps.forEach(r=>{h+='<div class="pf-row sub'+(r.id?" click":"")+'"'+(r.id?' data-pfopen="'+esc(r.id)+'"':"")+'><div class="pf-lab"><div class="pf-nm">'+esc(r.name)+'</div></div><div class="pf-tr">';
-      for(let m=0;m<12;m++){const w=[r.gaps.ss.includes(m)?"SS":"",r.gaps.pm.includes(m)?"PM":""].filter(Boolean);if(!w.length)continue;const a=Math.round(Date.UTC(M.y,m,1)/DAY),b=Math.round(Date.UTC(M.y,m+1,0)/DAY);
+      for(let m=M.m0;m<M.m0+12;m++){const w=[r.gaps.ss.includes(m)?"SS":"",r.gaps.pm.includes(m)?"PM":""].filter(Boolean);if(!w.length)continue;const a=mA(m),b=mB(m);
         h+='<div class="pf-cell gap" style="left:'+pfX(M,a)+";width:"+pfW(M,a,b)+'" title="'+esc(r.name+", "+MSH(m)+": no "+w.join(" or ")+" assigned")+'">No '+w.join("/")+"</div>"}
       h+="</div></div>"});
   }
@@ -2468,10 +2473,10 @@ function portfolioHTML(){
   if(person){
     if(!M.plan)return '<div class="panel empty"><h2>Staffing Planner unavailable</h2><p>“By person” is built from the Staffing Planner’s monthly PM and Site Super hours, and the planner couldn’t be reached. Try again in a minute, or switch to “By project”.</p></div>';
     body=pfPersonRows(M);
-    if(!body)return '<div class="panel empty"><p>No PM or Site Super hours in the Staffing Planner for '+M.y+(S.pf.pm||S.pf.ss||S.pf.st?" with these filters":"")+".</p></div>";
+    if(!body)return '<div class="panel empty"><p>No PM or Site Super hours in the Staffing Planner for '+M.label+(S.pf.pm||S.pf.ss||S.pf.st?" with these filters":"")+".</p></div>";
   }else{
     const rows=pfRows(M);
-    if(!rows.length)return '<div class="panel empty"><p>No projects in '+M.y+(S.pf.pm||S.pf.ss||S.pf.st||S.pf.hideDone?" match these filters":"")+".</p></div>";
+    if(!rows.length)return '<div class="panel empty"><p>No projects in '+M.label+(S.pf.pm||S.pf.ss||S.pf.st||S.pf.hideDone?" match these filters":"")+".</p></div>";
     body=rows.map(r=>pfProjectRow(M,r)).join("");
   }
   const sw=(c,t,cls)=>'<span><i class="sw'+(cls?" "+cls:"")+'"'+(c?' style="background:'+c+'"':"")+"></i>"+t+"</span>";
@@ -2485,11 +2490,11 @@ function pfSummary(){
   const now=rows.filter(r=>r.start<=TODAY&&(r.end??r.fin??r.start)>=TODAY&&r.status!=="done").length;
   const late=rows.filter(r=>r.status==="late"),risk=rows.filter(r=>r.status==="risk");
   const ins=[];rows.forEach(r=>r.insp.forEach(i=>{if(!i.done&&i.d>=TODAY&&i.d<=TODAY+30)ins.push([r,i])}));ins.sort((x,z)=>x[1].d-z[1].d);
-  const curM=y=>y===M.y?new Date(TODAY*DAY).getUTCMonth():y>M.y?12:0;const from=curM(new Date(TODAY*DAY).getUTCFullYear());
+  const from=nowMon();
   let gss=0,gpm=0;rows.forEach(r=>{gss+=r.gaps.ss.filter(m=>m>=from).length;gpm+=r.gaps.pm.filter(m=>m>=from).length});
-  const over=M.people.filter(P=>pfMonthOverload(P).some(x=>x.n>=3));
+  const over=M.people.filter(P=>pfMonthOverload(M,P).some(x=>x.n>=3));
   const names=l=>esc(l.slice(0,2).map(r=>r.name).join(", "))+(l.length>2?"…":"");
-  let h=k("","Projects in "+M.y,rows.length,now+" active today");
+  let h=k("","Projects",rows.length,now+" active today");
   h+=k(late.length?"bad":"good","Late",late.length,late.length?names(late):"None past their finish date");
   h+=k(risk.length?"warn":"","At risk",risk.length,risk.length?names(risk):"No slipped or late work");
   h+=k("","Rough inspections, 30 days",ins.length,ins.length?esc(ins[0][1].name+" · "+ins[0][0].name+", "+fmt(ins[0][1].d)):"None scheduled");
@@ -2505,14 +2510,14 @@ function drawPortfolioPDF(doc,y0){
   const L=36,LW=210,R=PW-36,CW=R-(L+LW),span=M.b-M.a+1;const sx=n=>L+LW+(Math.min(Math.max(n,M.a),M.b+1)-M.a)/span*CW;const rh=20;
   let y=y0,top=y0;
   const head=()=>{doc.setFontSize(7.5);doc.setTextColor(91,102,112);doc.setDrawColor(211,217,222);doc.setLineWidth(0.4);
-    for(let m=0;m<12;m++){const a=Math.round(Date.UTC(M.y,m,1)/DAY);doc.line(sx(a),y,sx(a),y+11);doc.text(MSH(m)+(m===0?" "+M.y:""),sx(a)+2,y+8)}
+    for(let m=M.m0;m<M.m0+12;m++){const a=mA(m);doc.line(sx(a),y,sx(a),y+11);doc.text(MSH(m)+(m===M.m0||m%12===0?" "+monY(m):""),sx(a)+2,y+8)}
     y+=13;top=y};
   const today=()=>{if(TODAY>=M.a&&TODAY<=M.b){doc.setDrawColor(217,48,37);doc.setLineWidth(0.9);doc.line(sx(TODAY),top,sx(TODAY),y);doc.setLineWidth(0.4)}};
   head();
   rows.forEach(r=>{
     if(y+rh>PH-40){today();doc.addPage();y=36;head()}
     doc.setDrawColor(235,238,240);doc.setLineWidth(0.3);doc.line(L,y+rh,R,y+rh);
-    for(let m=1;m<12;m++){const a=Math.round(Date.UTC(M.y,m,1)/DAY);doc.line(sx(a),y,sx(a),y+rh)}
+    for(let m=M.m0+1;m<M.m0+12;m++){const a=mA(m);doc.line(sx(a),y,sx(a),y+rh)}
     doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.setTextColor(27,33,38);doc.text(pdfTxt(r.name+(r.number?"  #"+r.number:"")).slice(0,48),L,y+8);
     const pm=pfTeamTxt(r,"pm"),ss=pfTeamTxt(r,"ss");const team=M.plan&&r.pk?"PM "+(pm||"-")+"  ·  SS "+(ss||"-"):r.sup?"Super / PM "+r.sup:"";
     doc.setFont("helvetica","normal");doc.setFontSize(6.3);doc.setTextColor(91,102,112);if(team)doc.text(pdfTxt(team).slice(0,62),L,y+16);
@@ -2524,7 +2529,7 @@ function drawPortfolioPDF(doc,y0){
     r.insp.forEach(i=>{if(i.d<M.a||i.d>M.b)return;const cx=(sx(i.d)+sx(i.d+1))/2,cy=y+9,d=4;
       const f=i.done?[30,142,62]:i.bad?[217,48,37]:[255,255,255];doc.setFillColor(f[0],f[1],f[2]);doc.setDrawColor(27,33,38);doc.setLineWidth(0.6);
       doc.lines([[d,-d],[d,d],[-d,d],[-d,-d]],cx-d,cy,[1,1],"FD",true);doc.setLineWidth(0.4)});
-    const gm=new Set(r.gaps.ss.concat(r.gaps.pm));gm.forEach(m=>{const a=Math.round(Date.UTC(M.y,m,1)/DAY),b=Math.round(Date.UTC(M.y,m+1,0)/DAY);doc.setFillColor(217,48,37);doc.rect(sx(a)+0.5,y+rh-3,sx(b+1)-sx(a)-1,1.6,"F")});
+    const gm=new Set(r.gaps.ss.concat(r.gaps.pm));gm.forEach(m=>{const a=mA(m),b=mB(m);doc.setFillColor(217,48,37);doc.rect(sx(a)+0.5,y+rh-3,sx(b+1)-sx(a)-1,1.6,"F")});
     y+=rh;
   });
   today();
@@ -2580,7 +2585,7 @@ document.addEventListener("click",e=>{
   const col=t.closest("[data-collapse]");if(col){e.stopPropagation();const id=col.dataset.collapse;S.collapsed[id]=!S.collapsed[id];LS.set("collapsed",S.collapsed);renderMain();return}
   const tab=t.closest("[data-view]");if(tab){S.view=tab.dataset.view;LS.set("view",S.view);render();return}
   const pfo=t.closest("[data-pfopen]");if(pfo){S.view="gantt";LS.set("view","gantt");selectProject(pfo.dataset.pfopen);render();window.scrollTo(0,0);return}
-  const pfy=t.closest("[data-pfyear]");if(pfy){const k=Number(pfy.dataset.pfyear);S.pf.year=k?S.pf.year+k:new Date().getFullYear();render();return}
+  const pfmo=t.closest("[data-pfmon]");if(pfmo){const k=Number(pfmo.dataset.pfmon);S.pf.start=k?S.pf.start+k:nowMon();render();return}
   const pfm=t.closest("[data-pfmode]");if(pfm){S.pf.mode=pfm.dataset.pfmode;LS.set("pf",{mode:S.pf.mode,hideDone:S.pf.hideDone});renderToolbar();renderMain();return}
   const z=t.closest("[data-zoom]");if(z){S.zoom=z.dataset.zoom;LS.set("zoom",S.zoom);lastGanttKey="";scrollMemo=null;renderToolbar();renderMain();return}
   const ah=t.closest("[data-ahead]");if(ah){S.ahead=Number(ah.dataset.ahead);LS.set("ahead",S.ahead);renderToolbar();renderMain();return}

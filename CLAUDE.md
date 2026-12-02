@@ -46,7 +46,9 @@ changes dates, status colors or the crew colors above. It's for the project mana
 
 ## Portfolio tab
 
-The **Portfolio** tab shows every project across one calendar year. Each project has a status-colored
+The **Portfolio** tab shows every project across 12 months, starting with the current month. The ‹ ›
+arrows move it a month at a time. Months are counted as year*12 + month (`nowMon`, `mA`, `mB`), so the
+window can cross a year end. Each project has a status-colored
 bar (on track, at risk, late, not started, complete) and diamonds for its rough inspections. Any
 milestone or task with both "rough" and "insp" in its name counts (`isRoughInsp`). **By person**
 shows each PM's and Site Super's monthly hours per job, and highlights coverage gaps.
