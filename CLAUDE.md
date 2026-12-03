@@ -60,6 +60,9 @@ shows each PM's and Site Super's monthly hours per job, and highlights coverage 
   index 0 is Jul 2026 (`PLAN_ANCHOR` in `src/app.html`, `ANCHOR_Y`/`ANCHOR_M` in the planner).
   Change both together.
 - All projects' items load only while the tab is open (`portSync`).
+- Project status follows the deadline, not task-level moves (`pfStatus`): **Late** when the projected
+  finish is past the contract finish (or the project end date if none), **At risk** when it is within
+  `PF_RISK_DAYS` (7) days of it. The baseline finish is used only when a project has neither date.
 
 ## Related site
 

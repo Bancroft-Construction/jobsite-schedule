@@ -2328,15 +2328,22 @@ async function loadPlan(){
   catch(e){console.error(e);S.planState="error"}
   S.planAt=Date.now();if(S.view==="portfolio")render();
 }
+/* Status follows the deadline, not day-to-day task moves: Late = projected finish is past the contract finish,
+   At risk = it is within PF_RISK_DAYS of it. Only with no contract finish (or end date) does the baseline finish stand in. */
+const PF_RISK_DAYS=7;
 function pfStatus(r){
   if(!r.id)return "planner";
   if(!r.nItems)return "nosched";
   if(r.nWork&&r.pct>=100)return "done";
-  if(r.fin!=null&&r.contract!=null&&r.fin>r.contract)return "late";
-  if(r.lateItems>0||(r.fin!=null&&r.bfin!=null&&r.fin>r.bfin))return "risk";
+  const due=r.contract??r.bfin;
+  if(r.fin!=null&&due!=null){if(r.fin>due)return "late";if(due-r.fin<=PF_RISK_DAYS)return "risk"}
   if(r.start!=null&&r.start>TODAY&&!r.pct)return "ns";
   return "ok";
 }
+function pfFloatTxt(r){
+  if(!r.id||r.fin==null||r.status==="done")return "";const due=r.contract??r.bfin;if(due==null)return "";
+  const w=r.contract!=null?"contract finish":"baseline finish",d=due-r.fin;
+  return d<0?plural(-d,"day")+" past the "+w:d===0?"Finishes on the "+w:plural(d,"day")+" ahead of the "+w}
 function pfModel(){
   const m0=S.pf.start,a=mA(m0),b=mB(m0+11);
   const key=s=>String(s==null?"":s).trim().toLowerCase();
@@ -2417,7 +2424,7 @@ function pfProjectRow(M,r){
   const st=PF_ST[r.status],plan=!!M.plan;
   const pm=pfTeamTxt(r,"pm",true),ss=pfTeamTxt(r,"ss",true);
   let team=plan&&r.pk?'PM <b>'+(pm||"—")+"</b> · SS <b>"+(ss||"—")+"</b>":r.sup?"Super / PM <b>"+esc(r.sup)+"</b>":plan?'<span class="dim">Not in the Staffing Planner</span>':"";
-  const tip=[r.name,fmtY(r.start)+" – "+fmtY(r.end),st[0]+(r.nWork?" · "+r.pct+"% complete":""),r.fin!=null?"Projected finish "+fmtY(r.fin):"",r.contract!=null&&r.contract!==r.end?"Contract finish "+fmtY(r.contract):""].filter(Boolean).join("\n");
+  const tip=[r.name,fmtY(r.start)+" – "+fmtY(r.end),st[0]+(r.nWork?" · "+r.pct+"% complete":""),r.fin!=null?"Projected finish "+fmtY(r.fin):"",r.contract!=null&&r.contract!==r.end?"Contract finish "+fmtY(r.contract):"",pfFloatTxt(r)].filter(Boolean).join("\n");
   let h='<div class="pf-row'+(r.id?" click":"")+'"'+(r.id?' data-pfopen="'+esc(r.id)+'" title="Open '+esc(r.name)+'’s schedule"':"")+'><div class="pf-lab"><div class="pf-nm">'+esc(r.name)+(r.number?'<span class="mono">#'+esc(r.number)+"</span>":"")+(r.status==="planner"?' <span class="pill ns">Not on the board</span>':"")+'</div>'+(team?'<div class="pf-tm">'+team+"</div>":"")+'</div><div class="pf-tr">';
   const s=r.start,e=r.end??r.fin??r.start;
   if(e>=M.a&&s<=M.b){const hatch=!st[1];
