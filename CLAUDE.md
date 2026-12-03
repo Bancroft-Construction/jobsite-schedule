@@ -30,6 +30,14 @@ calendar PDF are colored by carpenter: Lucas is orange, Jason is green, and both
 Names are read from the task's subcontractor and name, with the contact used only when neither has a
 name. The rule is in `crewOf()` in `src/app.html`.
 
+## Bancroft Carpentry work on each job's calendar
+
+A Bancroft Carpentry task or milestone whose name names a job (e.g. "Lucas - 57 Stratford") also shows,
+read only, dashed and in its crew color, on that job's calendar, day view and calendar PDF. A job is matched by
+its street number plus the first 4 letters of the street (from the project name or address), or by its whole
+name. Clicking it opens the task on Bancroft Carpentry. Nothing is copied; the code is `crewHere()`/`crewSync()`
+in `src/app.html`.
+
 ## Calendar colors (Paul and Shannon, every project)
 
 On every project, a task whose name starts with "Paul" is Mist (#8aa4b8), one that starts with "Shannon"

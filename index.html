@@ -463,6 +463,7 @@ div.ms.crit{background:var(--bad)}
 .crew-ps{--crew:#87a67f}
 .cal-bar.crew-lucas,.cal-bar.crew-jason,.cal-bar.crew-both,.cal-bar.crew-paul,.cal-bar.crew-shannon,.cal-bar.crew-ps{border-left-color:var(--crew);background:color-mix(in srgb,var(--crew) 55%,var(--panel))}
 .cal-bar.crew-lucas .dim,.cal-bar.crew-jason .dim,.cal-bar.crew-both .dim,.cal-bar.crew-paul .dim,.cal-bar.crew-shannon .dim,.cal-bar.crew-ps .dim{color:inherit;opacity:.85}
+.cal-bar.xcrew,button.chip.xcrew,.sw.xcrew{outline:1.5px dashed color-mix(in srgb,var(--crew,#5b6670) 80%,#000);outline-offset:-2px}
 button.chip.crew-lucas,button.chip.crew-jason,button.chip.crew-both,button.chip.crew-paul,button.chip.crew-shannon,button.chip.crew-ps{border-left:3px solid var(--crew);background:color-mix(in srgb,var(--crew) 30%,var(--panel));color:var(--ink)}
 .chip.dl{background:var(--panel-2);border-left:3px solid var(--ink);color:var(--ink);font-weight:600}
 .chip.dl.missed,.chip.dl.overdue{background:var(--bad-soft);border-left-color:var(--bad);color:var(--bad)}
@@ -654,7 +655,7 @@ function summary(){
 }
 
 /* ---------- render ---------- */
-function render(){portSync();loadCalendar();S.float=scheduleFloat();renderHeader();renderSummary();renderTabs();renderToolbar();renderMain();if(S.drawer)renderDrawer()}
+function render(){portSync();crewSync();loadCalendar();S.float=scheduleFloat();renderHeader();renderSummary();renderTabs();renderToolbar();renderMain();if(S.drawer)renderDrawer()}
 function renderHeader(){
   const port=S.view==="portfolio"&&S.projects.length;
   const p=port?null:project();
@@ -967,7 +968,8 @@ const entriesOn=n=>S.entries.filter(e=>dn(e.date)===n).sort((a,b)=>(a.kind===b.k
 // and an item naming both of them is Sage. Lucas/Jason colors still win on the Bancroft Carpentry project.
 const CREW={lucas:{key:"lucas",rgb:[245,124,0]},jason:{key:"jason",rgb:[44,138,87]},both:{key:"both",rgb:[30,115,216]},
   paul:{key:"paul",rgb:[138,164,184]},shannon:{key:"shannon",rgb:[212,135,154]},ps:{key:"ps",rgb:[135,166,127]}};
-const crewProject=()=>/\bbancroft\s+carpentry\b/i.test((project()||{}).name||"");
+const isCrewProj=p=>/\bbancroft\s+carpentry\b/i.test((p||{}).name||"");
+const crewProject=()=>isCrewProj(project());
 function paulShannonOf(it){
   const n=String(it.name||"").trim();
   const p=/\bpaul\b/i.test(n),s=/\bshannon\b/i.test(n);
@@ -977,14 +979,41 @@ function paulShannonOf(it){
   return null;
 }
 const psInProject=()=>{const k={};S.items.forEach(i=>{const c=paulShannonOf(i);if(c)k[c.key]=1});return k};
-function crewOf(it){
-  if(!crewProject())return paulShannonOf(it);
+function crewOf(it,onCrew){
+  if(!(onCrew??crewProject()))return paulShannonOf(it);
   const has=t=>({l:/\bluc[au]s\b/i.test(t),j:/\bjason\b/i.test(t)});
   let w=has([it.sub,it.name].filter(Boolean).join(" "));
   if(!w.l&&!w.j)w=has(it.contact||"");
   return w.l&&w.j?CREW.both:w.l?CREW.lucas:w.j?CREW.jason:paulShannonOf(it);
 }
-const crewClass=it=>{const c=crewOf(it);return c?" crew-"+c.key:""};
+const crewClass=(it,onCrew)=>{const c=crewOf(it,onCrew);return c?" crew-"+c.key:""};
+
+/* ---------- Bancroft Carpentry work shown on the job it's for ---------- */
+// A Bancroft Carpentry task or milestone that names a job, e.g. "Lucas - 57 Stratford", also shows (read only, in its
+// crew color) on that job's calendar, day view and calendar PDF, so the PM doesn't enter it twice. A job is named by its
+// street number plus the first 4 letters of the street ("57 Stra…", taken from the project name or address), or by
+// the whole project name. Edit it on Bancroft Carpentry; clicking it there opens it.
+S.crewItems=[];let unCrew=null,crewSubId=null;
+const crewProj=()=>S.projects.find(isCrewProj)||null;
+function crewSync(){
+  const cp=crewProj(),want=cp&&S.pid&&S.pid!==cp.id?cp.id:null;
+  if(want===crewSubId)return;
+  if(unCrew){unCrew();unCrew=null}S.crewItems=[];crewSubId=want;
+  if(want&&S.db)unCrew=S.db.collection("items").where("projectId","==",want).onSnapshot(s=>{S.crewItems=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.view==="calendar")render()},e=>console.error(e));
+}
+const normTxt=s=>" "+String(s==null?"":s).toLowerCase().replace(/[^a-z0-9]+/g," ").trim()+" ";
+function jobKeys(p){
+  const ks=new Set();
+  [p.name,p.address].forEach(s=>{const m=normTxt(s).match(/ (\d+[a-z]?) ([a-z]{3,})/);if(m)ks.add(" "+m[1]+" "+m[2].slice(0,4))});
+  const n=normTxt(p.name);if(n.trim().length>=6)ks.add(n);
+  return [...ks];
+}
+function crewHere(){
+  const p=project();if(!p||isCrewProj(p)||!S.crewItems.length)return [];
+  const ks=jobKeys(p);if(!ks.length)return [];
+  return S.crewItems.filter(i=>(i.kind==="task"||i.kind==="milestone")&&ks.some(k=>normTxt(i.name).includes(k)));
+}
+const crewTip=it=>"Bancroft Carpentry: "+(it.name||"")+(it.sub?" · "+it.sub:"")+" — "+fmt(spanOf(it).s)+(it.kind!=="milestone"?" to "+fmt(spanOf(it).e):"")+". Click to open it on Bancroft Carpentry.";
 
 /* ---------- highlight colors ---------- */
 // A highlighter color picked on a task, milestone, phase, note or deadline (field hl), for personal color-coding.
@@ -1003,7 +1032,8 @@ function calendarHTML(){
   const mk=S.calMonth||monthKey(TODAY);const [y,m]=mk.split("-").map(Number);
   const first=Math.round(Date.UTC(y,m-1,1)/DAY),last=Math.round(Date.UTC(y,m,0)/DAY);
   const g0=sunday(first),g1=sunday(last)+6;
-  const bars=S.items.filter(i=>i.kind==="task"||(S.calPhases&&i.kind==="phase"));
+  const xs=crewHere();
+  const bars=S.items.filter(i=>i.kind==="task"||(S.calPhases&&i.kind==="phase")).concat(xs.filter(i=>i.kind==="task"));
   let h='<div class="panel chart-std"><h2 class="ph-h">'+esc(keyLabel(mk,true))+'<span class="hint" style="font-family:var(--f-body);font-weight:500">Click a day to see everything on it or add a task, deadline or note</span></h2><div class="calwrap"><div class="cal"><div class="cal-head">'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>"<div>"+d+"</div>").join("")+"</div>";
   for(let w=g0;w<=g1;w+=7){
     // lay task bars into lanes for this week
@@ -1020,13 +1050,20 @@ function calendarHTML(){
         if(it.kind==="milestone"&&dn(it.start)===n)chips+='<button type="button" class="chip ms" data-open="'+esc(it.id)+'">◆ '+timeTag(it)+hl(it,esc(it.name))+"</button>";
         if((it.onsite||[]).includes(ds(n)))chips+='<button type="button" class="chip on'+crewClass(it)+'" data-open="'+esc(it.id)+'" title="'+esc(it.name)+'">On site: '+hl(it,esc(it.sub||it.name))+"</button>";
       });
+      xs.forEach(it=>{
+        if(it.kind==="milestone"&&dn(it.start)===n)chips+='<button type="button" class="chip ms xcrew'+crewClass(it,true)+'" data-xopen="'+esc(it.id)+'" title="'+esc(crewTip(it))+'">◆ '+timeTag(it)+hl(it,esc(it.name))+"</button>";
+        if((it.onsite||[]).includes(ds(n)))chips+='<button type="button" class="chip on xcrew'+crewClass(it,true)+'" data-xopen="'+esc(it.id)+'" title="'+esc(crewTip(it))+'">On site: '+hl(it,esc(it.sub||it.name))+"</button>";
+      });
       h+='<div class="cal-day'+(n<first||n>last?" out":"")+(d===0||d===6?" we":"")+(CAL.hol.has(n)?" holday":"")+(n===TODAY?" td":"")+'" data-calday="'+ds(n)+'"><span class="cal-dn">'+(date.getUTCDate()===1?fmt(n):date.getUTCDate())+'</span><div class="cal-lanes" style="height:'+(lanes.length*22)+'px"></div>'+chips+"</div>";
     }
-    segs.forEach(sg=>{const it=sg.it,x=info(it);
+    segs.forEach(sg=>{const it=sg.it;
+      if(xs.includes(it)){const {e}=spanOf(it);
+        h+='<button type="button" class="cal-bar xcrew '+stClass(it)+(it.status!=="Complete"&&e!=null&&TODAY>e?" late":"")+crewClass(it,true)+'" data-xopen="'+esc(it.id)+'" data-lane="'+sg.l+'" style="top:'+(28+sg.l*22)+"px;left:calc("+(sg.a/7*100).toFixed(4)+"% + 3px);width:calc("+((sg.b-sg.a+1)/7*100).toFixed(4)+'% - 6px)" title="'+esc(crewTip(it))+'">'+(sg.cl?"‹ ":timeTag(it))+hl(it,esc(it.name))+(it.sub?' <span class="dim">· '+esc(it.sub)+"</span>":"")+(sg.cr?" ›":"")+"</button>";return}
+      const x=info(it);
       h+='<button type="button" class="cal-bar '+stClass(it)+(x.late?" late":"")+(it.kind==="phase"?" ph":"")+crewClass(it)+'" data-open="'+esc(it.id)+'" data-lane="'+sg.l+'" style="top:'+(28+sg.l*22)+"px;left:calc("+(sg.a/7*100).toFixed(4)+"% + 3px);width:calc("+((sg.b-sg.a+1)/7*100).toFixed(4)+'% - 6px)" title="'+esc(it.name+(it.sub?" · "+it.sub:"")+" — "+fmt(x.s)+" to "+fmt(x.e))+'">'+(sg.cl?"‹ ":timeTag(it))+hl(it,esc(it.name))+(it.sub?' <span class="dim">· '+esc(it.sub)+"</span>":"")+(sg.cr?" ›":"")+"</button>"});
     h+="</div>";
   }
-  h+='</div></div><div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--steel) 30%,var(--panel));border-left:3px solid var(--steel)"></i>Task (color = status)</span>'+(crewProject()?'<span><i class="sw" style="background:color-mix(in srgb,#f57c00 55%,var(--panel));border-left:3px solid #f57c00"></i>Lucas</span><span><i class="sw" style="background:color-mix(in srgb,#2c8a57 55%,var(--panel));border-left:3px solid #2c8a57"></i>Jason</span><span><i class="sw" style="background:color-mix(in srgb,#1e73d8 55%,var(--panel));border-left:3px solid #1e73d8"></i>Jason &amp; Lucas</span>':"")+(()=>{const k=psInProject(),sw=(c,l)=>'<span><i class="sw" style="background:color-mix(in srgb,'+c+' 55%,var(--panel));border-left:3px solid '+c+'"></i>'+l+"</span>";return (k.paul?sw("#8aa4b8","Paul"):"")+(k.shannon?sw("#d4879a","Shannon"):"")+(k.ps?sw("#87a67f","Paul &amp; Shannon"):"")})()+'<span><i class="sw" style="background:var(--bad-soft);border-left:3px solid var(--bad)"></i>Deadline the schedule misses or is past due</span><span><i class="sw" style="background:var(--panel-2);border-left:3px solid var(--ink)"></i>Upcoming deadline</span><span><i class="sw" style="background:var(--warn-soft);border-left:3px solid var(--warn)"></i>Note</span><span><i class="sw" style="background:var(--accent)"></i>Sub on site</span><span><i class="sw" style="background:var(--steel)"></i>◆ Milestone</span></div></div>';
+  h+='</div></div><div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--steel) 30%,var(--panel));border-left:3px solid var(--steel)"></i>Task (color = status)</span>'+(xs.length?'<span><i class="sw xcrew" style="background:color-mix(in srgb,#f57c00 55%,var(--panel));border-left:3px solid #f57c00"></i>From Bancroft Carpentry (dashed)</span>':"")+(crewProject()||xs.length?'<span><i class="sw" style="background:color-mix(in srgb,#f57c00 55%,var(--panel));border-left:3px solid #f57c00"></i>Lucas</span><span><i class="sw" style="background:color-mix(in srgb,#2c8a57 55%,var(--panel));border-left:3px solid #2c8a57"></i>Jason</span><span><i class="sw" style="background:color-mix(in srgb,#1e73d8 55%,var(--panel));border-left:3px solid #1e73d8"></i>Jason &amp; Lucas</span>':"")+(()=>{const k=psInProject(),sw=(c,l)=>'<span><i class="sw" style="background:color-mix(in srgb,'+c+' 55%,var(--panel));border-left:3px solid '+c+'"></i>'+l+"</span>";return (k.paul?sw("#8aa4b8","Paul"):"")+(k.shannon?sw("#d4879a","Shannon"):"")+(k.ps?sw("#87a67f","Paul &amp; Shannon"):"")})()+'<span><i class="sw" style="background:var(--bad-soft);border-left:3px solid var(--bad)"></i>Deadline the schedule misses or is past due</span><span><i class="sw" style="background:var(--panel-2);border-left:3px solid var(--ink)"></i>Upcoming deadline</span><span><i class="sw" style="background:var(--warn-soft);border-left:3px solid var(--warn)"></i>Note</span><span><i class="sw" style="background:var(--accent)"></i>Sub on site</span><span><i class="sw" style="background:var(--steel)"></i>◆ Milestone</span></div></div>';
   return h;
 }
 // Task text wraps, so each lane is as tall as its tallest bar; restack the lanes after render.
@@ -1049,6 +1086,8 @@ function dayForm(d){
   if(!ro)h+='<div class="inl"><button type="button" class="btn primary sm" data-act="dayNew" data-kind="task">+ Task starting this day</button><button type="button" class="btn sm" data-act="dayNew" data-kind="deadline">+ Deadline</button><button type="button" class="btn sm" data-act="dayNew" data-kind="note">+ Note</button></div>';
   h+='<div class="sect"><h3>Deadlines &amp; notes</h3>'+(ents.length?'<div class="dlog">'+ents.map(e=>'<div class="e"><div class="t"><strong>'+(e.kind==="deadline"?"Deadline: ":"Note: ")+timeTag(e)+hl(e,esc(e.title))+"</strong>"+(e.kind==="deadline"?'<span class="pill '+({missed:"late",overdue:"late",done:"done",ok:"ns"}[entryState(e)])+'">'+ENTRY_TXT[entryState(e)]+"</span>":"")+"</div>"+(e.text?'<div class="expl">'+esc(e.text)+"</div>":"")+'<button type="button" class="btn sm ghost" data-entry="'+esc(e.id)+'">Open</button></div>').join("")+"</div>":'<p class="hint" style="margin:0">None on this day.</p>')+"</div>";
   h+='<div class="sect"><h3>Work scheduled</h3>'+(act.length?'<div class="dates">'+act.map(i=>'<button type="button" class="chip se" data-open="'+esc(i.id)+'">'+(dn(i.start)===n?timeTag(i):"")+hl(i,esc(i.name))+(i.sub?" · "+esc(i.sub):"")+"</button>").join("")+"</div>":'<p class="hint" style="margin:0">Nothing scheduled.</p>')+"</div>";
+  const xd=crewHere().filter(i=>{const {s,e}=spanOf(i);return (s!=null&&s<=n&&e>=n)||(i.onsite||[]).includes(d.date)});
+  if(xd.length)h+='<div class="sect"><h3>Bancroft Carpentry</h3><div class="dates">'+xd.map(i=>'<button type="button" class="chip xcrew'+crewClass(i,true)+'" data-xopen="'+esc(i.id)+'" title="'+esc(crewTip(i))+'">'+(i.kind==="milestone"?"◆ ":"")+hl(i,esc(i.name))+(i.sub?" · "+esc(i.sub):"")+"</button>").join("")+'</div><p class="hint" style="margin:4px 0 0">Scheduled on Bancroft Carpentry. Change it there.</p></div>';
   if(os.length)h+='<div class="sect"><h3>Subs on site</h3><div class="dates">'+os.map(i=>'<button type="button" class="chip on" data-open="'+esc(i.id)+'"><strong>'+esc(i.sub||"Crew")+"</strong> · "+hl(i,esc(i.name))+"</button>").join("")+"</div></div>";
   return h+'</div><div class="df"><span></span><button type="button" class="btn" data-act="close">Close</button></div>';
 }
@@ -2004,7 +2043,7 @@ function drawCalendarPDF(doc,y0,g){
   const PW=doc.internal.pageSize.getWidth(),PH=doc.internal.pageSize.getHeight();
   const g0=sunday(g.first),g1=sunday(g.last)+6,weeks=(g1-g0+1)/7;const L=36,R=PW-36,cw=(R-L)/7;
   doc.setFontSize(7);doc.setTextColor(91,102,112);["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach((d,i)=>doc.text(d,L+i*cw+3,y0+8));
-  const top=y0+12,ch=(PH-30-top)/weeks;const byId=new Map(S.items.map(i=>[i.id,i]));
+  const top=y0+12,ch=(PH-30-top)/weeks;const byId=new Map(S.items.map(i=>[i.id,i]));const xs=crewHere();
   doc.setDrawColor(211,217,222);doc.setLineWidth(0.4);
   for(let w=0;w<weeks;w++)for(let d=0;d<7;d++){
     const n=g0+w*7+d,x=L+d*cw,y=top+w*ch;
@@ -2018,6 +2057,10 @@ function drawCalendarPDF(doc,y0,g){
       const crew=crewOf(it);
       if(it.kind==="task"&&x0.s===n)lines.push([crew?crew.rgb:[27,33,38],"Start: "+it.name]);if(it.kind==="task"&&x0.e===n&&x0.e!==x0.s)lines.push([crew?crew.rgb:[91,102,112],"Finish: "+it.name]);
       if((it.onsite||[]).includes(ds(n)))lines.push([crew?crew.rgb:[226,85,11],"On site: "+(it.sub||it.name)])});
+    xs.forEach(it=>{const {s,e}=spanOf(it),c=crewOf(it,true),rgb=c?c.rgb:[91,102,112];
+      if(it.kind==="milestone"&&s===n)lines.push([rgb,"* BC: "+it.name]);
+      if(it.kind==="task"&&s===n)lines.push([rgb,"BC start: "+it.name]);if(it.kind==="task"&&e===n&&e!==s)lines.push([rgb,"BC finish: "+it.name]);
+      if((it.onsite||[]).includes(ds(n)))lines.push([rgb,"BC on site: "+(it.sub||it.name)])});
     doc.setFont("helvetica","normal");doc.setFontSize(6.2);const maxL=Math.floor((ch-12)/7.5);
     lines.slice(0,maxL).forEach((l,i)=>{doc.setTextColor(l[0][0],l[0][1],l[0][2]);doc.text(doc.splitTextToSize(pdfTxt(l[1]),cw-5)[0],x+3,y+17+i*7.5)});
     if(lines.length>maxL){doc.setTextColor(120);doc.text("+"+(lines.length-maxL)+" more",x+3,y+17+maxL*7.5)}
@@ -2713,7 +2756,8 @@ function selectProject(id){
     unBase=S.db.collection("baselines").where("projectId","==",id).onSnapshot(s=>{S.baselines=s.docs.map(d=>Object.assign({id:d.id},d.data()));render()},e=>console.error(e));
     unEntries=S.db.collection("entries").where("projectId","==",id).onSnapshot(s=>{S.entries=s.docs.map(d=>Object.assign({id:d.id},d.data()));render()},e=>console.error(e));
     unBudget=S.db.doc("budgets/"+id).onSnapshot(s=>{S.budget=s.exists?s.data():null;render()},e=>console.error(e));
-    unItems=S.db.collection("items").where("projectId","==",id).onSnapshot(s=>{S.items=s.docs.map(d=>Object.assign({id:d.id},d.data()));S.itemsReady=true;render();resolveNames()},e=>{console.error(e);toast("Lost connection to the schedule. Reload the page.")});
+    unItems=S.db.collection("items").where("projectId","==",id).onSnapshot(s=>{S.items=s.docs.map(d=>Object.assign({id:d.id},d.data()));S.itemsReady=true;render();resolveNames();
+      const oa=S.openAfterLoad;if(oa){S.openAfterLoad=null;if(S.items.some(i=>i.id===oa)){$("drawer").dataset.sig="";openDrawer({type:"item",id:oa})}}},e=>{console.error(e);toast("Lost connection to the schedule. Reload the page.")});
     unDelays=S.db.collection("delays").where("projectId","==",id).onSnapshot(s=>{S.delays=s.docs.map(d=>Object.assign({id:d.id},d.data()));render();resolveNames()},e=>console.error(e));
   }
   render();
@@ -2758,6 +2802,7 @@ document.addEventListener("click",e=>{
   const hd=t.closest("[data-holdel]");if(hd){S.drawer.cal.holidays=S.drawer.cal.holidays.filter(h=>h.date!==hd.dataset.holdel);renderHolidays();return}
   const en=t.closest("[data-entry]");if(en){e.stopPropagation();$("drawer").dataset.sig="";openDrawer({type:"entry",id:en.dataset.entry});return}
   const cn=t.closest("[data-calnav]");if(cn){const k=Number(cn.dataset.calnav);if(!k)S.calMonth=null;else{const [yy,mm]=(S.calMonth||monthKey(TODAY)).split("-").map(Number);const dt=new Date(Date.UTC(yy,mm-1+k,1));S.calMonth=dt.toISOString().slice(0,7)}renderToolbar();renderMain();return}
+  const xo=t.closest("[data-xopen]");if(xo){const cp=crewProj();if(cp){S.openAfterLoad=xo.dataset.xopen;closeDrawer();selectProject(cp.id)}return}
   const op=t.closest("[data-open]");if(op){const id=op.dataset.open;const it=S.items.find(i=>i.id===id);if(it){$("drawer").dataset.sig="";openDrawer({type:"item",id})}return}
   const cd=t.closest("[data-calday]");if(cd){$("drawer").dataset.sig="";openDrawer({type:"day",date:cd.dataset.calday});return}
   const od=t.closest("[data-open-delay]");if(od){$("drawer").dataset.sig="";openDrawer({type:"delay",id:od.dataset.openDelay});return}
